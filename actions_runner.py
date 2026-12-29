@@ -437,6 +437,7 @@ body{{font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#f
 input[type=date]{{padding:7px 10px;border:.5px solid #d3d1c7;border-radius:8px;font-size:13px;background:#fff;color:#2c2c2a}}
 .btn-primary{{padding:7px 18px;background:#0f7a5f;color:#fff;border:none;border-radius:8px;font-size:13px;cursor:pointer}}
 .btn-secondary{{padding:7px 14px;background:#f0ede8;color:#666;border:.5px solid #d3d1c7;border-radius:8px;font-size:13px;cursor:pointer}}
+.btn-excel{{padding:7px 16px;background:#1d6f42;color:#fff;border:none;border-radius:8px;font-size:13px;cursor:pointer;text-decoration:none;display:inline-block}}
 </style>
 </head>
 <body>
@@ -446,6 +447,7 @@ input[type=date]{{padding:7px 10px;border:.5px solid #d3d1c7;border-radius:8px;f
     <h1>🐷 돼지 경락단가 일일 리포트</h1>
     <div class="dt">{dk} 생성 · {s['dd']} 기준</div>
     <div class="src">출처: 축산물품질평가원 · 탕박 등외제외 전국 평균 (ekapepia.com 동일 기준)</div>
+    <div class="src">※ 최신 단가 반영일: {s['dd']} · 최근 1~2영업일 단가는 API 반영이 늦어 이후 자동 갱신됩니다</div>
   </div>
 
   {banner}
@@ -486,6 +488,8 @@ input[type=date]{{padding:7px 10px;border:.5px solid #d3d1c7;border-radius:8px;f
       <input type="date" id="endDate">
       <button class="btn-primary" onclick="queryRange()">조회</button>
       <button class="btn-secondary" onclick="clearQuery()">초기화</button>
+      <button class="btn-excel" id="excelBtn" onclick="downloadExcel()" style="display:none">⬇ 조회기간 엑셀 저장</button>
+      <a class="btn-excel" href="price_history.xlsx" download>⬇ 전체 이력 엑셀</a>
     </div>
     <div id="queryResult" style="display:none">
       <div id="queryAvg" style="background:#f0ede8;border-radius:10px;padding:14px 18px;margin-bottom:12px;font-size:14px;font-weight:500"></div>
@@ -795,8 +799,37 @@ function queryRange(){{
     avgEl.innerHTML=html;
   }}
   document.getElementById('queryResult').style.display='block';
+  document.getElementById('excelBtn').style.display='inline-block';
 }}
 
+function downloadExcel(){{
+  const s=document.getElementById('startDate').value.replace(/-/g,'');
+  const e=document.getElementById('endDate').value.replace(/-/g,'')||s;
+  if(!s)return;
+  const keys=Object.keys(priceData).filter(k=>k>=s&&k<=e).sort();
+  if(keys.length===0)return;
+  let csv='\uFEFF날짜,전국평균(원/kg),농가단가(원/kg),거래처단가(원/kg),전일대비(원)\n';
+  const allKeys=Object.keys(priceData).sort();
+  keys.forEach((k,i)=>{{
+    const price=priceData[k];
+    const f=farmerData[k], d=dealerData[k];
+    const farmer=(f!==null&&f!==undefined)?f:'';
+    const dealer=(d!==null&&d!==undefined)?d:'';
+    const prevK=i>0?keys[i-1]:allKeys[allKeys.indexOf(k)-1];
+    const diff=prevK?(price-priceData[prevK]):'';
+    csv+=k.slice(0,4)+'-'+k.slice(4,6)+'-'+k.slice(6,8)+','+price+','+farmer+','+dealer+','+diff+'\n';
+  }});
+  const fv=keys.map(k=>farmerData[k]).filter(v=>v!==null&&v!==undefined);
+  if(fv.length>0)csv+='기간평균(농가인정 기준),,'+Math.round(fv.reduce((a,b)=>a+b,0)/fv.length)+',,\n';
+  const blob=new Blob([csv],{{type:'text/csv;charset=utf-8;'}});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  const fmt=x=>x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6,8);
+  a.href=url;
+  a.download='경락단가_'+fmt(s)+'_'+fmt(e)+'.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}}
 
 // 연도별 추이 차트
 (function(){{
@@ -851,6 +884,7 @@ function clearQuery(){{
   document.getElementById('startDate').value='';
   document.getElementById('endDate').value='';
   document.getElementById('queryResult').style.display='none';
+  document.getElementById('excelBtn').style.display='none';
 }}
 </script>
 </body>
