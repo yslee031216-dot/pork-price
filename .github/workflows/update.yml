@@ -2,10 +2,16 @@ name: 경락단가 자동 업데이트
 
 on:
   schedule:
-    - cron: '15 21 * * 1-5'
-    - cron: '15 22 * * 1-5'
-    - cron: '45 23 * * 1-5'
+    # 한국 시간 월~금 06:15 / 14:15 / 18:15 / 21:45 (UTC 기준으로 작성)
+    - cron: '15 21 * * 0-4'
+    - cron: '15 5 * * 1-5'
+    - cron: '15 9 * * 1-5'
+    - cron: '45 12 * * 1-5'
   workflow_dispatch:
+
+concurrency:
+  group: pork-price-update
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -24,13 +30,20 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: 실행
+      - name: 엑셀 라이브러리 설치
+        run: pip install openpyxl
+
+      - name: 단가 수집 및 대시보드 생성
         run: python actions_runner.py
+
+      - name: 엑셀 이력 생성
+        run: python excel_export.py
 
       - name: 커밋 및 푸시
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add price_data.csv index.html
+          git add price_data.csv index.html price_history.xlsx
           git diff --staged --quiet || git commit -m "경락단가 업데이트 $(date +'%Y-%m-%d')"
+          git pull --rebase origin main
           git push origin main
